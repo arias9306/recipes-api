@@ -1,4 +1,4 @@
-.PHONY: start start-sqlite start-memory start-pg db-up db-down test test-pg sqlc
+.PHONY: start start-sqlite start-memory start-pg db-up db-down test test-pg sqlc sqlc-vet sqlc-explain vet-db
 
 SQLC := go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1
 
@@ -32,3 +32,18 @@ test-pg: db-up
 
 sqlc:
 	$(SQLC) generate
+
+# Throwaway recipes_vet database, rebuilt from schema.sql so it always matches.
+vet-db: db-up
+	docker compose exec -T postgres psql -q -U recipes -d recipes -c 'DROP DATABASE IF EXISTS recipes_vet' -c 'CREATE DATABASE recipes_vet'
+	docker compose exec -T postgres psql -q -U recipes -d recipes_vet -v ON_ERROR_STOP=1 < internal/store/pg/schema/schema.sql
+
+# Runs the sqlc vet rules in sqlc.yml (EXPLAIN on every Postgres query); fails on a violation.
+sqlc-vet: vet-db
+	$(SQLC) vet
+
+# Prints the EXPLAIN plan of every Postgres query. Needs the `debug` rule in sqlc.yml, which
+# makes vet run EXPLAIN on every query. The leading - keeps going if a rule fails, since the
+# plans are what we want here.
+sqlc-explain: vet-db
+	-SQLCDEBUG=dumpexplain=1 $(SQLC) vet

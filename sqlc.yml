@@ -21,6 +21,15 @@ sql:
   - engine: "postgresql"
     schema: "internal/store/pg/schema/schema.sql"
     queries: "internal/store/pg/queries"
+    # Used only by `make sqlc-vet`, which recreates this database from schema.sql first.
+    database:
+      uri: "postgres://recipes:recipes@localhost:5432/recipes_vet?sslmode=disable"
+    analyzer:
+      database: false # keep `make sqlc` working without a running Postgres
+    rules:
+      - sqlc/db-prepare
+      - postgresql-no-seq-scan
+      - debug
     gen:
       go:
         package: "db"
@@ -33,3 +42,14 @@ sql:
             go_type:
               import: "github.com/google/uuid"
               type: "UUID"
+
+# EXPLAIN-based checks, run by `make sqlc-vet` (Postgres only).
+rules:
+  - name: postgresql-no-seq-scan
+    message: "query plan reads the whole table (Seq Scan)"
+    # The top plan node, or one level below it (e.g. under a Sort for ORDER BY).
+    rule: |
+      postgresql.explain.plan.node_type == 'Seq Scan' ||
+      postgresql.explain.plan.plans.exists(p, p.node_type == 'Seq Scan')
+  - name: debug
+    rule: "!has(postgresql.explain)" # A dummy rule to trigger explain

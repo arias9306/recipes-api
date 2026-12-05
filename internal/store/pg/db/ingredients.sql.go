@@ -29,6 +29,8 @@ const getAllIngredients = `-- name: GetAllIngredients :many
 SELECT id, name FROM ingredients
 `
 
+// Lists every row on purpose, so the Seq Scan is expected.
+// @sqlc-vet-disable postgresql-no-seq-scan
 func (q *Queries) GetAllIngredients(ctx context.Context) ([]Ingredient, error) {
 	rows, err := q.db.Query(ctx, getAllIngredients)
 	if err != nil {

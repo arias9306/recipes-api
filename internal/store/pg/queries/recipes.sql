@@ -1,4 +1,6 @@
 -- name: GetAllRecipes :many
+-- Lists every row on purpose, so the Seq Scan is expected.
+-- @sqlc-vet-disable postgresql-no-seq-scan
 -- id breaks ties: UUID v7 ids sort in creation order.
 SELECT * FROM recipes ORDER BY created_at, id;
 
@@ -18,6 +20,8 @@ DELETE FROM recipes WHERE id = $1;
 SELECT * FROM recipe_ingredients WHERE recipe_id = $1;
 
 -- name: GetAllRecipeIngredients :many
+-- Lists every row on purpose, so the Seq Scan is expected.
+-- @sqlc-vet-disable postgresql-no-seq-scan
 SELECT * FROM recipe_ingredients;
 
 -- name: AddRecipeIngredient :exec
@@ -33,3 +37,10 @@ SELECT sqlc.embed(ingredients), recipe_ingredients.quantity
 FROM recipe_ingredients
 JOIN ingredients ON ingredients.id = recipe_ingredients.ingredient_id
 WHERE recipe_ingredients.recipe_id = $1;
+
+-- name: SearchRecipesByName :many
+-- Deliberately slow, to try `make sqlc-vet`: a pattern that starts with '%' can't use an
+-- index, so Postgres reads every row (Seq Scan). The no-seq-scan rule should flag it.
+SELECT * FROM recipes
+WHERE name ILIKE '%' || sqlc.arg(query)::text || '%'
+ORDER BY created_at, id;

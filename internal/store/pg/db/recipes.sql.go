@@ -73,6 +73,8 @@ const getAllRecipeIngredients = `-- name: GetAllRecipeIngredients :many
 SELECT recipe_id, ingredient_id, quantity FROM recipe_ingredients
 `
 
+// Lists every row on purpose, so the Seq Scan is expected.
+// @sqlc-vet-disable postgresql-no-seq-scan
 func (q *Queries) GetAllRecipeIngredients(ctx context.Context) ([]RecipeIngredient, error) {
 	rows, err := q.db.Query(ctx, getAllRecipeIngredients)
 	if err != nil {
@@ -97,6 +99,8 @@ const getAllRecipes = `-- name: GetAllRecipes :many
 SELECT id, name, description, created_at FROM recipes ORDER BY created_at, id
 `
 
+// Lists every row on purpose, so the Seq Scan is expected.
+// @sqlc-vet-disable postgresql-no-seq-scan
 // id breaks ties: UUID v7 ids sort in creation order.
 func (q *Queries) GetAllRecipes(ctx context.Context) ([]Recipe, error) {
 	rows, err := q.db.Query(ctx, getAllRecipes)
@@ -187,6 +191,39 @@ func (q *Queries) GetRecipeIngredients(ctx context.Context, recipeID uuid.UUID) 
 	for rows.Next() {
 		var i RecipeIngredient
 		if err := rows.Scan(&i.RecipeID, &i.IngredientID, &i.Quantity); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchRecipesByName = `-- name: SearchRecipesByName :many
+SELECT id, name, description, created_at FROM recipes
+WHERE name ILIKE '%' || $1::text || '%'
+ORDER BY created_at, id
+`
+
+// Deliberately slow, to try `make sqlc-vet`: a pattern that starts with '%' can't use an
+// index, so Postgres reads every row (Seq Scan). The no-seq-scan rule should flag it.
+func (q *Queries) SearchRecipesByName(ctx context.Context, query string) ([]Recipe, error) {
+	rows, err := q.db.Query(ctx, searchRecipesByName, query)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Recipe
+	for rows.Next() {
+		var i Recipe
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.CreatedAt,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

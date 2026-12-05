@@ -1,4 +1,6 @@
 -- name: GetAllIngredients :many
+-- Lists every row on purpose, so the Seq Scan is expected.
+-- @sqlc-vet-disable postgresql-no-seq-scan
 SELECT * FROM ingredients;
 
 -- name: GetIngredient :one
