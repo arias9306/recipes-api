@@ -1,0 +1,35 @@
+version: "2"
+sql:
+  - engine: "sqlite"
+    schema: "internal/store/sqlite/schema/schema.sql"
+    queries: "internal/store/sqlite/queries"
+    gen:
+      go:
+        package: "db"
+        out: "internal/store/sqlite/db"
+        # Ids are TEXT in SQLite; google/uuid reads and writes itself as text.
+        overrides:
+          - column: "ingredients.id"
+            go_type: { import: "github.com/google/uuid", type: "UUID" }
+          - column: "recipes.id"
+            go_type: { import: "github.com/google/uuid", type: "UUID" }
+          - column: "recipe_ingredients.recipe_id"
+            go_type: { import: "github.com/google/uuid", type: "UUID" }
+          - column: "recipe_ingredients.ingredient_id"
+            go_type: { import: "github.com/google/uuid", type: "UUID" }
+
+  - engine: "postgresql"
+    schema: "internal/store/pg/schema/schema.sql"
+    queries: "internal/store/pg/queries"
+    gen:
+      go:
+        package: "db"
+        out: "internal/store/pg/db"
+        sql_package: "pgx/v5"
+        overrides:
+          - db_type: "timestamptz"
+            go_type: "time.Time"
+          - db_type: "uuid"
+            go_type:
+              import: "github.com/google/uuid"
+              type: "UUID"

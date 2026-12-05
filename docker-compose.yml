@@ -1,0 +1,23 @@
+# Local PostgreSQL for REPOSITORY=pg.
+#   docker compose up -d
+#   REPOSITORY=pg DATABASE_URL='postgres://recipes:recipes@localhost:5432/recipes?sslmode=disable' make start
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: recipes
+      POSTGRES_PASSWORD: recipes # local development only
+      POSTGRES_DB: recipes
+    ports:
+      - "5432:5432"
+    volumes:
+      # Postgres 18 images keep data under /var/lib/postgresql (not .../data as before 18).
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U recipes -d recipes"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  pgdata:
